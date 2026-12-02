@@ -20,19 +20,19 @@ pub fn serverInit(hostname: []const u8, port: u16, allocator: std.mem.Allocator,
 fn handleConnection(stream: std.Io.net.Stream, allocator: std.mem.Allocator, io: std.Io) !void {
     defer stream.close(io);
 
-    const read_buf: [1024]u8 = undefined;
-    const write_buf: [1024]u8 = undefined;
+    var read_buf: [1024]u8 = undefined;
+    var write_buf: [1024]u8 = undefined;
 
-    var reader = stream.reader(io, read_buf);
-    var writer = stream.writer(io, write_buf);
+    var reader = stream.reader(io, &read_buf);
+    var writer = stream.writer(io, &write_buf);
 
-    var serverInit = std.http.Server.init(&reader, &writer);
+    var server = std.http.Server.init(&reader.interface, &writer.interface);
 
     while (true) {
-        var request = serverInit.receiveHead() catch |err| switch (err) {
+        var request = server.receiveHead() catch |err| switch (err) {
             error.HttpConnectionClosing => break,
             else => {
-                // silently break IMPORTANT here
+                // silently break IMPORTANT NOTE here
                 break;
             },
         };
