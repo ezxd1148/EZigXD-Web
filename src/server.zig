@@ -1,12 +1,9 @@
 const std = @import("std");
 
-// flow
-//
-
 pub fn serverInit(hostname: []const u8, port: u16, allocator: std.mem.Allocator, io: std.Io) !void {
     const address = try std.Io.net.IpAddress.parse(hostname, port);
 
-    var server = try address.listen(io, .{});
+    var server = try address.listen(io, .{ .reuse_address = true });
     defer server.deinit(io);
 
     while (true) {
@@ -37,17 +34,29 @@ fn handleConnection(stream: std.Io.net.Stream, allocator: std.mem.Allocator, io:
             },
         };
 
-        if (request.head.method == .GET) {
+        // route
+        if (request.head.method == .GET and std.mem.eql(u8, request.head.target, "/")) {
             // index file
             const site = try fetchSite("index.html", allocator, io);
-            try request.respond(site, .{ .keep_alive = true });
+            try request.respond(site, .{});
+        }
+
+        if (request.head.method == .GET and std.mem.eql(u8, request.head.target, "/about")) {
+            const site = try fetchSite("about.html", allocator, io);
+            try request.respond(site, .{});
+        }
+
+        if (request.head.method == .GET and std.mem.eql(u8, request.head.target, "/style.css")) {
+            // I think this is not good practice, directory moving
+            const site = try fetchSite("../static/style.css", allocator, io);
+            try request.respond(site, .{});
         }
     }
 }
 
 fn fetchSite(filename: []const u8, allocator: std.mem.Allocator, io: std.Io) ![]u8 {
     const cwd = std.Io.Dir.cwd();
-    const path = try cwd.openDir(io, "src/static", .{});
+    const path = try cwd.openDir(io, "src/templates", .{});
 
     const site = try path.openFile(io, filename, .{ .mode = .read_only });
 
